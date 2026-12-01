@@ -46,6 +46,7 @@ export function ControlsBar(props: { readonly external?: ControlsExternal }): Re
   const [speedLocal, setSpeedLocal] = useState<number>(1);
   const [cursorLocal, setCursorLocal] = useState<number>(0);
   const [rowCountLocal, setRowCountLocal] = useState<number>(0);
+  const [dropsLocal, setDropsLocal] = useState<number>(0);
 
   const rowsRef = useRef<TickRow[]>([]);
   const closeStreamRef = useRef<(() => void) | null>(null);
@@ -57,8 +58,10 @@ export function ControlsBar(props: { readonly external?: ControlsExternal }): Re
   const cursor = ext !== null ? Math.max(0, ext.source.cursor) : cursorLocal;
   const rowCount = ext !== null ? ext.source.rowCount : rowCountLocal;
   // FE-9: drop counter rides the existing render (same badge, no new
-  // subscription) so per-tick chrome renders are unchanged.
-  const droppedFrames = ext !== null ? ext.source.droppedFrames : 0;
+  // subscription) so per-tick chrome renders are unchanged. Shared mode
+  // reads the controller counter; standalone (harness) mode counts via
+  // the openTickStream onDrop hook below.
+  const droppedFrames = ext !== null ? ext.source.droppedFrames : dropsLocal;
   cursorRef.current = cursor;
 
   // Control availability + identity follow the shared episode on /sim
@@ -130,6 +133,7 @@ export function ControlsBar(props: { readonly external?: ControlsExternal }): Re
       closeStreamRef.current = null;
       rowsRef.current = [];
       setRowCountLocal(0);
+      setDropsLocal(0);
       setCursorLocal(0);
       const created = await postEpisode(base, seed, faults, natural);
       setEpisode(created);
@@ -142,7 +146,7 @@ export function ControlsBar(props: { readonly external?: ControlsExternal }): Re
       const close = openTickStream(base, created.episode_id, (row) => {
         rowsRef.current[row.step] = row;
         setRowCountLocal(rowsRef.current.filter((r) => r !== undefined).length);
-      });
+      }, () => setDropsLocal((n) => n + 1));
       closeStreamRef.current = close;
       setPlayingLocal(true);
     } catch (e) {

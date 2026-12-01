@@ -52,10 +52,15 @@ export function DiagnosisLoader({
         : top1 !== undefined
           ? `conf ${top1}`
           : "no coverage estimate";
+    // Parsed reason, never a hardcoded string: which side abstained plus
+    // the packet's own sensor verdict (empty-trace reads naturally here —
+    // the abstain fixture carries trace [] — but a non-empty abstained
+    // packet reports its own verdict instead of a wrong "empty" claim).
+    const who = parsed.decision.verdict === "abstain" ? "decision" : "packet";
     return (
       <AbstainBanner
         packetId={parsed.packet.id}
-        reason="empty evidence trace"
+        reason={`${who} abstain · sensor ${parsed.packet.sensor_verdict}`}
         coverageSummary={coverage}
       />
     );

@@ -42,11 +42,12 @@ export function SimPage(): React.JSX.Element {
 
   const showSeedError = episodeId === null && seedError;
 
-  // ADDITIVE (Task 9): diagnosis artifact is episode-level, parsed once per
-  // episode inside DiagnosisLoader (useMemo on the artifact JSON, never on
-  // tick/cursor). Null until the artifact fetch lands: default-off, the
-  // loader renders nothing and subscribes to nothing. TwinStreamProvider
-  // value is untouched (no new keys: rail consumers never re-render).
+  // ADDITIVE (Task 9): card/dossier components + fixture demo (live
+  // fetch owed). The artifact is episode-level, parsed once per episode
+  // inside DiagnosisLoader (useMemo on the artifact JSON, never on
+  // tick/cursor). Null by design in /sim: default-off, the loader renders
+  // nothing and subscribes to nothing. TwinStreamProvider value is
+  // untouched (no new keys: rail consumers never re-render).
   const diagnosisArtifact = useMemo(
     () => ({
       packetJson: null as unknown,

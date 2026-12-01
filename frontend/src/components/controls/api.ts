@@ -56,16 +56,23 @@ export async function postEpisode(
   return body as EpisodeCreated;
 }
 
-export function openTickStream(base: string, episodeId: string, onTick: (row: TickRow) => void): () => void {
+export function openTickStream(
+  base: string,
+  episodeId: string,
+  onTick: (row: TickRow) => void,
+  onDrop?: () => void,
+): () => void {
   const src = new EventSource(`${base}/stream?episode_id=${encodeURIComponent(episodeId)}`);
   const onTickEvent = (ev: MessageEvent<string>): void => {
     try {
       const data: unknown = JSON.parse(ev.data);
       if (typeof data === "object" && data !== null && "step" in data && typeof data.step === "number") {
         onTick(data as TickRow);
+      } else {
+        onDrop?.();
       }
     } catch {
-      /* ignore malformed frames; cursor stays put */
+      onDrop?.();
     }
   };
   src.addEventListener("tick", onTickEvent as EventListener);

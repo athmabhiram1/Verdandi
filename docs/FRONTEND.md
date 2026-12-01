@@ -187,11 +187,13 @@ bridge fails fast with an actionable message (no stack trace).
 Waiver: the SSE transport is a demo viewer. The SIM_SPEC live-stream path
 stays a non-goal; nothing here claims production streaming semantics.
 
-## Diagnosis panels (/sim, Task 9)
+## Diagnosis panels (fixture demo, Task 9 — live fetch owed)
 
-Additive, default-off: `DiagnosisLoader` mounts in the `SimPage` rail but
-renders nothing until an episode artifact is wired (`packetJson` null →
-null). No store subscription, no `TwinStreamProvider` value change, no
+Card/dossier components + fixture demo (live fetch owed). Additive,
+default-off: `DiagnosisLoader` mounts in the `SimPage` rail but the /sim
+artifact stays null by design — the decided/abstain renders live only in
+the dev-only demo route fed by the committed vitest fixtures. No store
+subscription, no `TwinStreamProvider` value change, no
 tick-path work (episode-keyed `useMemo` only — the render-counter gate
 stays at 0 chrome renders/tick).
 
