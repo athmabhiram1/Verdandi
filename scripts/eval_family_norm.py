@@ -79,6 +79,10 @@ def run_matched_comparison(
     normalized (obs block; structural counters pass through untouched, the
     published protocol); None normalizes the full width. Returns per-cell
     {f1, n, per_family} with MEASURED lineage fields filled by main().
+    per_family is detection recall (fault-vs-none) for BOTH heads — the
+    primary binary-vs-multiclass comparison. Multiclass cells additionally
+    carry per_family_exact (exact-family attribution, secondary: stricter,
+    not comparable to the binary head which has no family output).
     """
     from sklearn.model_selection import StratifiedGroupKFold
 
@@ -113,20 +117,25 @@ def run_matched_comparison(
                     oof_fam[te] = pred
                     oof_bin[te] = (pred != "none").astype(int)
             per_family: dict[str, float] = {}
+            per_exact: dict[str, float] = {}
             for f in sorted(set(fam.tolist()) - {"none"}):
-                if head == "binary":
-                    m = (fam == f) & (y == 1)
-                    per_family[str(f)] = round(float(oof_bin[m].mean())
-                                               if m.sum() else 0.0, 4)
-                else:
-                    m = (fam == f) & (y == 1)
-                    per_family[str(f)] = round(float((oof_fam[m] == f).mean())
-                                               if m.sum() else 0.0, 4)
-            out[(head, protocol)] = {
+                m = (fam == f) & (y == 1)
+                # Primary (both heads): detection recall — did the head fire
+                # on this family's fault windows?
+                per_family[str(f)] = round(float(oof_bin[m].mean())
+                                           if m.sum() else 0.0, 4)
+                if head == "multiclass":
+                    # Secondary (multiclass only): exact-family attribution.
+                    per_exact[str(f)] = round(float((oof_fam[m] == f).mean())
+                                              if m.sum() else 0.0, 4)
+            cell: dict = {
                 "f1": round(float(compute_raw_pointwise_f1(y, oof_bin)), 4),
                 "n": int(len(X)),
                 "per_family": per_family,
             }
+            if head == "multiclass":
+                cell["per_family_exact"] = per_exact
+            out[(head, protocol)] = cell
     return out
 
 
@@ -200,6 +209,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{h:10s} norm={p:5s} window-F1={v['f1']:.4f} "
               f"(MEASURED, n={v['n']} windows, seed={args.seed})", flush=True)
         print(f"  per-family: {v['per_family']}", flush=True)
+        if "per_family_exact" in v:
+            print(f"  per-family exact (secondary): {v['per_family_exact']}",
+                  flush=True)
     b_c = res[("binary", "clean")]["f1"]
     m_c = res[("multiclass", "clean")]["f1"]
     b_a = res[("binary", "all")]["f1"]

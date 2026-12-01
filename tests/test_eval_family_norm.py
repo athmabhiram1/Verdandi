@@ -90,3 +90,41 @@ def test_n_obs_passthrough_matches_full_width_on_trees():
                                     seed=0, max_iter=10, n_obs=4)
     for k in r_full:
         assert r_part[k]["f1"] == r_full[k]["f1"]
+
+
+def _overlap_blobs(seed: int = 0):
+    """Fault families with IDENTICAL distributions: detection is learnable,
+    exact-family attribution is not (chance-level)."""
+    rng = np.random.default_rng(seed)
+    parts, fams, groups, ys = [], [], [], []
+    for fam in ["a", "b", "none"]:
+        for ep in range(6):
+            n = 30
+            mu = 0.0 if fam in ("a", "b") else 12.0
+            parts.append(rng.normal(mu, 1.0, size=(n, 6)))
+            fams += [fam] * n
+            ys += [0 if fam == "none" else 1] * n
+            base = 100 if fam == "a" else 200 if fam == "b" else 300
+            groups += [base + ep] * n
+    return (np.vstack(parts), np.array(ys, dtype=int),
+            np.array(fams, dtype=object), np.array(groups))
+
+
+def test_per_family_is_detection_recall_for_both_heads():
+    """F10: per_family must be detection-vs-detection (primary); exact-family
+    accuracy is secondary (multiclass-only per_family_exact)."""
+    from scripts.eval_family_norm import run_matched_comparison
+
+    X, y, fam, groups = _overlap_blobs()
+    res = run_matched_comparison(X, y, fam, groups, n_splits=2,
+                                 seed=0, max_iter=10)
+    # Detection is perfect here, so BOTH heads report ~1.0 per family...
+    for head in ("binary", "multiclass"):
+        for f in ("a", "b"):
+            assert res[(head, "clean")]["per_family"][f] > 0.90
+    # ...while exact-family attribution stays near chance, labeled secondary.
+    for protocol in ("clean", "all"):
+        cell = res[("multiclass", protocol)]
+        for f in ("a", "b"):
+            assert cell["per_family_exact"][f] <= cell["per_family"][f]
+    assert res[("multiclass", "clean")]["per_family_exact"]["a"] < 0.90
