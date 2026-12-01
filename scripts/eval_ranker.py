@@ -1,6 +1,7 @@
 """Battery eval: open-set LambdaRank over 26 candidates/episode (frozen T=300)."""
 
 import glob
+import hashlib
 
 import numpy as np
 import pandas as pd
@@ -73,7 +74,7 @@ def main():
         assert set(np.unique(np.asarray(y)[m]).tolist()) <= {0, 1}
         assert int(np.asarray(y)[m].sum()) == 1, f"episode {e} positives != 1"
     fam_arr = np.array(fam)
-    famids = np.array([hash(f) % (2**31) for f in fam_arr])
+    famids = np.array([int(hashlib.md5(f.encode("utf-8")).hexdigest(), 16) % 2**31 for f in fam_arr])
     Xnum = np.array([[r[0], r[1], r[2]] for r in rows])
     mid = np.array([[r[4 + i] for i in range(len(machines))] for r in rows])
     X = np.hstack([Xnum, mid])

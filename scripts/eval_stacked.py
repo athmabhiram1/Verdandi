@@ -1,5 +1,7 @@
 """Stacked eval: LambdaRank over window-posterior aggregates (Head-A stage 2)."""
 
+import hashlib
+
 import numpy as np
 import pandas as pd
 
@@ -227,7 +229,7 @@ def _lambdarank_cv(X, y, groups, fam, seed, params, return_folds=False):
     import lightgbm as lgb
     from sklearn.model_selection import StratifiedGroupKFold
 
-    famids = np.array([hash(f) % (2**31) for f in fam])
+    famids = np.array([int(hashlib.md5(f.encode("utf-8")).hexdigest(), 16) % 2**31 for f in fam])
     oof_pred = np.zeros(len(y))
     fold_eps = []
     cv = StratifiedGroupKFold(n_splits=3)
@@ -264,6 +266,7 @@ def run_variant_lambdarank(X, y, groups, fam, seed: int = 0,
                            min_data_in_leaf: int = 20):
     """Task 5 variant runner: identical splits/episodes, ranker params vary.
 
+    EVAL-ONLY: ablation harness for task 63 analysis, not shipped scoring.
     Variant 2 (63): truncation_level=2 (loss focuses on top positions,
     the principled direction for a top-1 bar). Splits flow through the
     shared _lambdarank_cv core — never changed mid-stream.
@@ -315,7 +318,10 @@ def rerank_top1(oof_pred, y, groups, temperature: float = 1.0, votable=None):
 
 
 def main_rerank():
-    """Variant 1 (63): calibrated rerank on stage2-oof.npz, post-hoc."""
+    """Variant 1 (63): calibrated rerank on stage2-oof.npz, post-hoc.
+
+    EVAL-ONLY: ablation harness for task 63 analysis, not shipped scoring.
+    """
     import json as _json
 
     import pandas as _pd
@@ -420,6 +426,7 @@ def main(seed: int = 0):
 def main_variant2(seed: int = 0):
     """Variant 2 (63): truncation_level=2, identical episodes/splits/seed.
 
+    EVAL-ONLY: ablation harness for task 63 analysis, not shipped scoring.
     Same X construction as main() (onset + sentinel features); only the
     LambdaRank truncation changes. Dual votable + pooled reporting.
     """

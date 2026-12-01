@@ -1,6 +1,7 @@
 """End-to-end: v7-confirmed trigger -> stage-2 attribution on fired episodes."""
 
 import glob
+import hashlib
 
 import numpy as np
 import pandas as pd
@@ -76,7 +77,7 @@ def main():
     from sklearn.model_selection import StratifiedGroupKFold
 
     fam = oof.groupby("ep")["fam"].first()
-    famids = np.array([hash(fam[e]) % (2**31) for e in g2])
+    famids = np.array([int(hashlib.md5(fam[e].encode("utf-8")).hexdigest(), 16) % 2**31 for e in g2])
     oof_pred = np.zeros(len(y2))
     cv = StratifiedGroupKFold(n_splits=3)
     for tr, te in cv.split(X2, famids, g2):

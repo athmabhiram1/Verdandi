@@ -1,5 +1,7 @@
 """Teacher-aligned stage-2: rows from sentinel-fired windows only."""
 
+import hashlib
+
 import numpy as np
 import pandas as pd
 
@@ -55,7 +57,7 @@ def main():
     X = np.array(rows)
     y = np.array(y)
     groups = np.array(groups)
-    famids = np.array([hash(f) % (2**31) for f in fam])
+    famids = np.array([int(hashlib.md5(f.encode("utf-8")).hexdigest(), 16) % 2**31 for f in fam])
     oof_pred = np.zeros(len(y))
     cv = StratifiedGroupKFold(n_splits=3)
     for tr, te in cv.split(X, famids, groups):
