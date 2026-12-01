@@ -318,6 +318,11 @@ def diagnose_from_trigger(
     return kept
 
 
+# Delay-mass noise floor: "unknown" family trips only at/above this many
+# injected steps (mirrors the machine_onset counter run>=3 rule below).
+_DELAY_NOISE_FLOOR = 3
+
+
 def _delay_starved_inputs(
     g,
     root: str,
@@ -325,16 +330,19 @@ def _delay_starved_inputs(
     edges: dict[str, list[str]],
     kept: list[dict],
 ) -> tuple[float, float, int, float] | None:
-    """Derive (injected, starved, n_downstream, shield) for the delay mass gate.
+    """Derive (injected, starved, shield) inputs for the delay mass gate.
 
-    Steps-to-steps, per FINAL-probeassist calibration notes: injected =
-    tputlag_{root} steps above the pre-onset max from the root onset onward;
-    starved = STARVED steps summed over downstream evidence machines from the
-    root onset onward; n_downstream = downstream evidence machines reachable
-    from root (2 for C2->C6/C7; 0 for sinks -> vacuous); shield = queued
-    buffer cover at root onset - 1 (0.0 when no buffer columns). Returns None
-    when the episode carries no delay signature (no tputlag column at the
-    root candidate): gate not applicable, pass through unchanged.
+    Steps-to-steps: injected = tputlag_{root} steps above the pre-onset
+    max from the root onset onward; starved = STARVED steps summed over
+    downstream evidence machines from the root onset onward (state match
+    is case-insensitive with explicit NaN exclusion, so categorical or
+    mixed-case frames count the same); n_downstream = downstream evidence
+    machines reachable from root (0 for sinks -> vacuous); shield = queued
+    buffer cover at the latest step before the root onset (0.0 when no
+    buffer columns or no prior step, robust to unsorted/noncontiguous
+    steps). Returns None when the episode carries no delay signature (no
+    tputlag column at the root candidate): gate not applicable, pass
+    through unchanged.
     """
     import numpy as np
 
@@ -364,14 +372,16 @@ def _delay_starved_inputs(
     for m in down:
         sc = f"state_{m}"
         if sc in g.columns:
-            starved += float(
-                ((steps >= t0) & (g[sc].to_numpy() == "STARVED")).sum()
-            )
+            sv = g[sc]
+            hit = sv.notna() & (sv.astype(str).str.upper() == "STARVED")
+            starved += float(((steps >= t0) & hit.to_numpy()).sum())
     shield = 0.0
     buf_cols = [c for c in g.columns if c.startswith("buffer_")]
     if buf_cols and "step" in g.columns:
-        prow = g[g["step"] == t0 - 1]
-        if len(prow):
+        sarr = g["step"].to_numpy()
+        prior = sarr[sarr < t0]
+        if len(prior):
+            prow = g[g["step"] == prior.max()].head(1)
             shield = float(prow[buf_cols].to_numpy(dtype=float).sum())
     return (injected, starved, len(down), shield)
 
@@ -388,6 +398,7 @@ def diagnose_incident(
     h: int = 150,
     forecast_fn=None,
     scores: dict[str, float] | None = None,
+    calibrator: dict | None = None,
 ) -> dict:
     """Full gated diagnosis: onsets → radius-2 candidates → rank → path → link → report.
 
@@ -405,6 +416,12 @@ def diagnose_incident(
     from src.report import build_report
 
     kept = diagnose_from_trigger(g, obs_cols, trigger, back=back)
+    # Gate-order note (vs t-calibration-61/PR36): `calibrator` is accepted
+    # for signature compatibility but NOT applied here — the calibration
+    # gate lives in that lane and must run AFTER this mass gate, so a
+    # physics-distrusted episode abstains before confidence gating and
+    # before any store writes. Lock-open here: this lane never abstains
+    # on confidence.
     if not kept:
         return {
             "root": None, "fault_family": fault_family, "path": [],
@@ -450,22 +467,36 @@ def diagnose_incident(
     # conservation + visibility). A decoupled delay (ep 41242: injected mass
     # vanishes with empty buffers) would otherwise promote a phantom path
     # into root/path. Trip -> NEW distinct abstain code decoupled-delay
-    # (per FINAL-left-wirereview §3: all existing codes REJECTED; downstream-
-    # safe via report_incident.py:247 fallback + eval_e2e_selective.py:140-143
-    # dynamic bucketing), same pre-path shape as empty evidence.
+    # (all existing codes REJECTED: silent-clean/low-recall mean empty
+    # evidence, single-node is owned by src/report.py path formation).
+    # Downstream-safe: the trip return mirrors the pre-existing empty-
+    # evidence shapes in this function (silent-clean, low-recall) — root
+    # None + empty path — and returns before any store writes.
+    # diagnose_incident has no production callers in-repo (only
+    # tests/test_pipeline.py + tests/test_diagnose.py); the packet/reporter
+    # layers already handle abstain/empty shapes (src/packet.py
+    # emit_packet, src/reporter.py build_card).
     # C1 (family gating): the assertion is meaningful only for delay faults,
-    # so non-delay families skip entirely. "unknown" + a positive tputlag
-    # signature at the top-ranked root counts as a positively identified
-    # delay origin. C4: inputs are integer step counts (float-typed), so the
-    # committed strict inequalities cannot flake at a boundary.
+    # so non-delay families skip entirely. "unknown" trips only on a
+    # positively identified delay origin (injected steps at/above the
+    # noise floor mirroring the machine_onset counter run>=3 rule); a bare
+    # 1-2 step blip under "unknown" passes through. C4: inputs are integer
+    # step counts (float-typed), so the committed strict inequalities
+    # cannot flake at a boundary.
     if fault_family in ("delay", "unknown"):
         top1 = max(probs, key=lambda k: probs[k]) if probs else None
         if top1 is not None:
             _dm = _delay_starved_inputs(g, top1, evidence, edges, kept)
-            if _dm is not None:
+            _identified = _dm is not None and (
+                fault_family != "unknown" or _dm[0] >= _DELAY_NOISE_FLOOR
+            )
+            if _identified:
                 try:
                     assert_delay_starved_mass(*_dm)
                 except AssertionError as _exc:
+                    _msg = str(_exc)
+                    if "CONSERVATION" not in _msg and "VISIBILITY" not in _msg:
+                        raise  # not a gate leg: never swallow
                     return {
                         "root": None, "fault_family": fault_family, "path": [],
                         "path_prob": 0.0, "nodes": [], "upstream": "",

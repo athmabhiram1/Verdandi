@@ -27,7 +27,7 @@ def test_pipeline_reports_root_path_and_links():
     store = IncidentStore.memory()
     rep = store_and_report(edges, store)
     assert rep["root"] == "A0"
-    assert rep["path"][-1] == "A1"
+    assert rep["path"] and rep["path"][-1] == "A1"
     assert rep["fault_family"] == "unknown"
     assert len(rep["linked"]) >= 1
 

@@ -291,9 +291,11 @@ def test_delay_starved_mass_gate_abstains_on_decoupled_delay():
 
     Ep 41242 pattern: injected delay mass at C2 vanishes downstream (tiny
     STARVED at C6/C7, empty buffers) -> VISIBILITY trip -> path tuning must
-    distrust the episode via the new decoupled-delay abstain (distinct code
-    per FINAL-left-wirereview §3; downstream-safe via report_incident.py:247
-    fallback + eval_e2e_selective.py dynamic bucketing).
+    distrust the episode via the new decoupled-delay abstain (distinct code:
+    silent-clean/low-recall mean empty evidence, single-node is owned by
+    src/report.py path formation). Downstream-safe: the trip return mirrors
+    the pre-existing empty-evidence shapes in diagnose_incident (root None +
+    empty path) and returns before any store writes.
     Calibrator held open so only the mass gate can abstain here.
     """
     from src.diagnose import diagnose_incident
@@ -323,3 +325,109 @@ def test_delay_starved_mass_gate_skips_non_delay_family():
         calibrator={"T": 1.0},
     )
     assert rep["abstain"] is None and rep["root"] == "C2"
+
+
+def test_delay_starved_inputs_normalizes_messy_states():
+    """F12: categorical / lowercase / NaN state frames count STARVED steps
+    the same as clean uppercase frames (case-insensitive, NaN excluded)."""
+    import pandas as pd
+
+    from src.diagnose import _delay_starved_inputs
+
+    g = _decoupled_delay_df()
+    for c in ("state_C6", "state_C7"):
+        s = g[c].str.lower()
+        s.iloc[250] = None  # NaN in a RUN stretch: excluded, not counted
+        g[c] = pd.Categorical(s)
+    kept = [
+        {"machine": "C2", "onset": 200},
+        {"machine": "C6", "onset": 202},
+        {"machine": "C7", "onset": 205},
+    ]
+    evidence = {"C2": {}, "C6": {}, "C7": {}}
+    dm = _delay_starved_inputs(g, "C2", evidence, _DECOUPLED_EDGES, kept)
+    assert dm is not None and dm[1] == 6.0 and dm[0] == 12.0
+
+
+def _blip_delay_df(n=300, t0=200):
+    """Single injected delay step at C2 (below the noise floor) with no
+    downstream starvation: VISIBILITY-violating, but not positively
+    identified as a delay origin."""
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(11)
+    d = {
+        "episode_id": [1] * n,
+        "step": list(range(n)),
+        "obs_C2": rng.normal(0, 1, size=n),
+        "obs_C6": rng.normal(0, 1, size=n),
+        "obs_C7": rng.normal(0, 1, size=n),
+        "state_C2": ["RUN"] * n,
+        "state_C6": ["RUN"] * n,
+        "state_C7": ["RUN"] * n,
+        "tputlag_C2": np.zeros(n),
+    }
+    d["obs_C2"][t0 : t0 + 10] += 6.0
+    d["obs_C6"][t0 + 5 : t0 + 15] += 6.0
+    d["obs_C7"][t0 + 10 : t0 + 20] += 6.0
+    d["tputlag_C2"][t0] = 4.0  # 1 injected step: noise, not an origin
+    return pd.DataFrame(d)
+
+
+def test_delay_starved_mass_gate_unknown_needs_noise_floor():
+    """F13: "unknown" family + sub-floor injected blip passes through even
+    though the (injected=1, starved=0) pair violates VISIBILITY; an explicit
+    "delay" family still trips on the same frame."""
+    from src.diagnose import diagnose_incident
+
+    scores = {"C2": 0.9, "C6": 0.1, "C7": 0.1}
+    rep = diagnose_incident(
+        _blip_delay_df(), _DECOUPLED_COLS, 195, _DECOUPLED_EDGES,
+        scores=scores, calibrator={"T": 1.0},
+    )
+    assert rep["root"] is not None and rep["abstain"] != "decoupled-delay"
+    rep_delay = diagnose_incident(
+        _blip_delay_df(), _DECOUPLED_COLS, 195, _DECOUPLED_EDGES,
+        scores=scores, fault_family="delay", calibrator={"T": 1.0},
+    )
+    assert rep_delay["abstain"] == "decoupled-delay"
+
+
+def test_delay_starved_mass_gate_shield_unsorted_noncontiguous():
+    """F13: shield lookup uses the latest step before onset, so shuffled
+    rows + a missing t0-1 step still find stocked-buffer cover (pass);
+    the exact-step lookup would miss and trip."""
+    import numpy as np
+
+    from src.diagnose import diagnose_incident
+
+    g = _decoupled_delay_df()
+    buf = np.zeros(len(g))
+    buf[g["step"] < 200] = 10.0  # stocked cover before onset
+    g["buffer_C6"] = buf
+    g = g[g["step"] != 199]  # noncontiguous: no exact t0-1 row
+    g = g.sample(frac=1.0, random_state=3).reset_index(drop=True)  # unsorted
+    rep = diagnose_incident(
+        g, _DECOUPLED_COLS, 195, _DECOUPLED_EDGES, calibrator={"T": 1.0},
+    )
+    assert rep["abstain"] is None and rep["root"] == "C2"
+
+
+def test_delay_mass_gate_reraises_unexpected_assertion(monkeypatch):
+    """F14: only CONSERVATION/VISIBILITY legs convert to decoupled-delay;
+    any other AssertionError from the gate propagates."""
+    import pytest
+
+    import src.possibility as P
+    from src.diagnose import diagnose_incident
+
+    def _boom(*a):
+        raise AssertionError("boom: unexpected internals")
+
+    monkeypatch.setattr(P, "assert_delay_starved_mass", _boom)
+    with pytest.raises(AssertionError, match="boom"):
+        diagnose_incident(
+            _decoupled_delay_df(), _DECOUPLED_COLS, 195,
+            _DECOUPLED_EDGES, calibrator={"T": 1.0},
+        )
