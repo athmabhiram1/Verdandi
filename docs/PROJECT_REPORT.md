@@ -139,8 +139,8 @@ in-product (Tasks 7–10) and never a guess.
 - Forced pooled (MEASURED): top-1 0.432–0.436, lineage
   `docs/DIAGNOSIS_QUALITY.md:202-206` (frozen sentinel + stage-2; decomposed
   bars supersede the old ≥0.5 pooled bar).
-- Abstain-gated (DERIVED — arithmetic combination of measured components,
-  UNMEASURED as an E2E run): detection silence 1535/4200 = 0.365 already
+- Abstain-gated (MEASURED 2026-11-25, `scripts/eval_e2e_selective.py`, seeds 0+1, n=400, live gate τ=0.739, oracle trigger): pooled gate-conditional coverage **0.020** (8/400) @ selective accuracy **0.625** (5/8, 95% CI 0.31-0.86); TRUE pooled coverage, COMPOSED **0.016** = 0.800 (retrieval, separately measured) x 0.020 (gate). Seed splits 0.015@0.333 / 0.025@0.800; abstain mix single-node 233 / silent-clean 72 / low-confidence-calibrated 87 (doc code `low_conf`). Served-string<->doc-code map + Wilson CI: `docs/DIAGNOSIS_QUALITY.md`. Lineage: `artifacts/e2e-selective-n200-s{0,1}.json`.
+- Abstain-gated (DERIVED — STRUCK 2026-11-25 by the measured run above, do not cite): detection silence 1535/4200 = 0.365 already
   abstains (`docs/SIM_BASELINE.md:10-12`); of votable episodes the held-5
   gate predicts on 0.337 @ risk 0.300. Overall coverage ≈
   (2665/4200) × 0.337 ≈ 0.214 of fault episodes predicted; selective
@@ -148,10 +148,7 @@ in-product (Tasks 7–10) and never a guess.
   accuracy on unseen-machine-type episodes** (DERIVED, unmeasured).
   In-distribution (all-windows τ=0.080): coverage 1.000 @ risk 0.300 —
   gates nothing; serve held-5 τ=0.739 only.
-- Caveat (unmeasured mapping): transfer numbers are window-level,
-  retrieval/silence are episode-level; the window→episode mapping is
-  unvalidated. Tasks 75/11 must confirm with a held-out episode-level run
-  before any general claim.
+- Caveat (superseded by the measured run above): the window→episode mapping worry is resolved — the measured run is episode-level (oracle trigger). The old transfer/rerank window numbers stand as component diagnostics only.
 
 ### Signatures
 - 66 scope + E2E recomputation: signed 2026-11-24, m0b-t-build.

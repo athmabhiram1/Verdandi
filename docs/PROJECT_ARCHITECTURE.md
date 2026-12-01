@@ -58,7 +58,7 @@ The operator's problem: the screen flashes at ASM0/A7/INSP0; the cause is at A2.
 
 ## 9. Packet → decision → report routing (how an alarm flows)
 
-`diagnose_incident(seed/fault)`: onsets → radius-2 candidates → rank → path → link → `emit_packet` → (calibrated conf gate) → `jev.decide` (key-gated; `JevUnavailable` ⇒ template) → `build_card` + `build_dossier` → incident store. Every claim carries an evidence ID from the packet; the reporter asserts it (`uncited claim` fails). Abstain shapes: `silent-clean` (no onsets, never a guess), `low-confidence(-calibrated)`, `single-node`, sensor verdicts. Dossier drills trace/paths/onsets/evidence IDs; flow/teleport numbers are diagnostic annotations, never verdict inputs. Grounding ≥95% or K3 fires ⇒ chain-cards fallback (≤8s deadline, 0 ungrounded pass, 0 egress).
+`diagnose_incident(seed/fault)`: onsets → radius-2 candidates → rank → path → link → `emit_packet` → (calibrated conf gate) → `jev.decide` (key-gated; `JevUnavailable` ⇒ template) → `build_card` + `build_dossier` → incident store. Every claim carries an evidence ID from the packet; the reporter asserts it (`uncited claim` fails). Abstain shapes: `silent-clean` (no onsets, never a guess), `low-confidence(-calibrated)` (doc codes `low_conf` / `abstain_low_conf`), `single-node`, sensor verdicts. Full served-string<->doc-code map: `docs/DIAGNOSIS_QUALITY.md` (copied from `t-e2e-66`). Dossier drills trace/paths/onsets/evidence IDs; flow/teleport numbers are diagnostic annotations, never verdict inputs. Grounding ≥95% or K3 fires ⇒ chain-cards fallback (≤8s deadline, 0 ungrounded pass, 0 egress).
 
 ## 10. Frontend (`/sim` React viewer — the ONLY frontend)
 
@@ -79,7 +79,7 @@ MP-discord, learned-GDN, free-LLM narration, ROCm GPU, fixed thresholds, learned
 
 ## 14. Linear mapping (15 assigned: 4 closed by Task 1 docs, 11 open → plan tasks)
 
-Done (Tasks 1-11 + follow-up wave): all 15 assigned issues CLOSED 2026-11-25 (PRISSUE-61..75) with evidence comments; PR-time follow-up comments drafted for 66 (measured E2E 0.020) and 74 (SCOPED flip). Per-issue states: SHIP_STATUS.md section 3 (SOLVE_GAPS.md gap analysis retired). PRISSUE-22/24 predate this batch (closed earlier).
+Done (Tasks 1-11 + follow-up wave): all 15 assigned issues CLOSED 2026-11-25 (PRISSUE-61..75) with evidence comments; PR-time follow-up comments drafted for 66 (measured E2E gate 0.020, TRUE pooled 0.016 composed @ 0.625 (5/8, CI 0.31-0.86)) and 74 (SCOPED flip). Per-issue states: SHIP_STATUS.md section 3 (SOLVE_GAPS.md gap analysis retired). PRISSUE-22/24 predate this batch (closed earlier).
 
 ## 15. Roadmap (future plan)
 
