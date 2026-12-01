@@ -64,6 +64,8 @@ def flow_teleport(
 ) -> dict[str, float]:
     """Flow-teleport blend (task 64): personalized-teleport PPR pattern.
 
+    EVAL-ONLY: analysis harness, not part of the shipped detector path —
+    called only from scripts/eval_paths.py --teleport.
     teleport(m) = ranker_softmax(m) x flow_mass(m), normalized;
     out(m) = alpha x ranker(m) + (1 - alpha) x teleport(m), normalized.
     Uniform flow mass -> teleport == ranker (identity); all-zero flow ->

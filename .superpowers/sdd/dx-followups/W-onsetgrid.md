@@ -15,12 +15,13 @@ asserted at runtime). HistGBM(300)+sigmoid, train 3200 eps / report held-out
 1600 (1400 fault + 200 clean; finalize `eps[2::3]` rule; every-3rd caveat per
 split-audit lane). Thresholds: global-maxF1 0.602; score med pos/neg
 0.700/0.475.
-- global 0.8 (locked): delay p50 0, max 128, pre-fault-fire 0.00, fired
-  739/1400, missed 661/1400 — p50 matches old headline but pairs with 0.47
-  miss (card table claimed epHit 0.753 @0.8; detector seed unrecorded, gap
-  noted not reconciled).
-- global 0.5: p50 −32, max 144, pre-fault-fire 0.65, missed 1/1400.
-- per-family tuned: p50 0, max 32, pre-fault-fire 0.49, missed 11/1400.
+- HEADLINE — global 0.8 (locked): delay p50 0, max 128, pre-fault-fire 0.00,
+  fired 739/1400, missed 661/1400 — p50 matches old headline but pairs with
+  0.47 miss (card table claimed epHit 0.753 @0.8; detector seed unrecorded,
+  gap noted not reconciled).
+- Context (not headlines) — global 0.5: p50 −32, max 144, pre-fault-fire
+  0.65, missed 1/1400; per-family tuned: p50 0, max 32, pre-fault-fire 0.49,
+  missed 11/1400.
 Delay def = (first firing window − first fault-overlap window) × 8
 (`bench_windows.stream_delays`); negative = clean-window fire ahead of fault.
 

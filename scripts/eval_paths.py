@@ -15,6 +15,7 @@ def ranker_evidence(onsets: dict, scores: dict) -> dict:
 def flow_mass_from_buffers(g, machines, edges) -> dict:
     """Per-machine trapped WIP: max over steps of up+down buffer occupancy.
 
+    EVAL-ONLY: feeds the --teleport analysis path in main() below.
     edges: src.twin._line_edges() map (machine -> (up, down) gap names).
     Unmapped machines (no buffer edges) get 0.0 and keep ranker share.
     """

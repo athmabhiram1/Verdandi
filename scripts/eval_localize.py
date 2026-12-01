@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         n_missed = len(fault_eps) - len(fired_fault)
         n_neg = sum(1 for d in delays if d < 0)
         print(
-            f"stream-delay {name}: p50={float(np.median(delays)):.1f} "
+            f"stream-delay{' ' if t == g08 else '-context '}{name}: p50={float(np.median(delays)):.1f} "
             f"max={int(np.max(delays))} negfrac={n_neg/max(1,len(delays)):.2f} "
             f"n={len(delays)} fault-eps (missed={n_missed}/{len(fault_eps)}, "
             f"windows={n_rep_windows}, seed={args.seed}, "
