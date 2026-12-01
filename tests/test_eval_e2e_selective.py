@@ -100,5 +100,25 @@ def test_run_episode_live_gate_shut_abstains_calibrated():
     assert out["correct"] is False
 
 
-def test_default_tau_is_live_served_point():
+def test_default_tau_in_served_range():
+    tau = sel.default_tau()
+    assert 0.0 < tau < 1.0  # served gate threshold is a probability
+
+
+def test_default_tau_golden_pin():
+    # Golden pin: served tau when the n=400 pool was measured. The
+    # calibration lane owns refits -- if tau moves, update this pin AND the
+    # pooled numbers in scripts/eval_e2e_selective.py.
     assert sel.default_tau() == 0.739
+
+
+def test_family_of_prefers_guard_owned_column():
+    g = _frame()
+    g["family"] = "legacy-episode-label"
+    assert sel.family_of(g) == "breakdown"
+
+
+def test_family_of_unknown_when_all_none():
+    g = _frame()
+    g["fault_family"] = "none"
+    assert sel.family_of(g) == "unknown"

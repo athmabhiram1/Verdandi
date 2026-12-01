@@ -2214,6 +2214,26 @@
     ],
     "gate": "live src.diagnose.diagnose_incident + load_calibrator()",
     "n": 200,
+    "pooled_400": {
+      "abstain": {
+        "low-confidence-calibrated": 87,
+        "silent-clean": 72,
+        "single-node": 233
+      },
+      "coverage": 0.02,
+      "n": 400,
+      "n_correct": 5,
+      "n_covered": 8,
+      "note": "gate-conditional 0.020 MEASURED (8/400); TRUE pooled 0.016 COMPOSED = 0.800 retrieval x 0.020 gate; selective-acc 0.625 (5/8, 95% CI 0.31-0.86); derived 0.214 STRUCK",
+      "pooled_coverage_composed": 0.016,
+      "retrieval_measured": 0.8,
+      "selective_accuracy": 0.625,
+      "selective_ci95": [
+        0.30573785458380187,
+        0.863158240538479
+      ],
+      "selective_risk": 0.375
+    },
     "retrieval_lineage": "retrained frozen sentinel thr 0.6 + 2-of-3, n=4200/600, docs/DIAGNOSIS_QUALITY.md retrieval table",
     "scores": "measured max|prefix-z| post-trigger window (not invented)",
     "seed": 0,

@@ -23,12 +23,33 @@ Trigger honesty (read this before quoting numbers):
     never invented. GT columns (root_id/fault_mask/fault_family) are used
     only for trigger + scoring, i.e. evaluation-only per src/diagnose.py.
 
+Pooled correction (seeds 0+1, n=400 -- cite THIS, not per-seed splits):
+  * gate-conditional coverage 0.020 = 8/400 (MEASURED, gate only)
+  * selective accuracy 0.625 = 5/8 (95% Wilson CI 0.31-0.86)
+  * TRUE pooled coverage, COMPOSED 0.016 = 0.800 (retrieval, separately
+    measured) x 0.020 (gate, measured here). Never present 0.020 alone as
+    end-to-end measured. Reproduce: --pool the two committed JSONs.
+  * derived predecessor (window-level transfer) 0.214 coverage @ ~0.70
+    selective-acc is STRUCK (do not cite): it never modeled single-node
+    attrition (233/392 pooled abstains).
+
+Served abstain strings (grep src/diagnose.py + src/report.py) <-> doc codes:
+  served "silent-clean"              <-> doc "empty set" (no onsets; never a guess)
+  served "low-recall"                <-> doc "abstain-low-recall" / "low-recall
+                                       fallback" (empty candidate evidence)
+  served "low-confidence-calibrated" <-> doc "low_conf" / "thin margin" (Platt
+                                       conf on T-scaled margin < tau)
+  served "single-node"                <-> doc "single-node" (path len 1; src/report.py)
+  script-local "no-fault-tick"        <-> eval-only, NOT served (oracle found no
+                                       fault step; excluded from gate stats)
+
 Inputs used (existing artifacts/caches only, NO battery generation):
   * artifacts/m0b_mass_*.parquet (frozen T~285 battery, read-only)
   * artifacts/calibration.json via load_calibrator (live gate)
   * src/diagnose.py diagnose_incident (live gate, not copied)
 
 Usage: python scripts/eval_e2e_selective.py [--n 200] [--seed 0] [--out JSON]
+   or: python scripts/eval_e2e_selective.py --pool A.json B.json [--out POOLED.json]
 """
 
 from __future__ import annotations
@@ -67,6 +88,21 @@ def select_trigger(g: pd.DataFrame) -> int | None:
         return None
     hit = g.loc[g["fault_mask"] == 1, "step"]
     return int(hit.min()) if len(hit) else None
+
+
+def family_of(g: pd.DataFrame) -> str:
+    """Guard-owned fault label: `fault_family` column (dfd2839), non-none mode.
+
+    `family` is the legacy episode-level column; `fault_family` is per-step
+    ('none' off-fault), so take the mode of the non-'none' entries.
+    """
+    col = g.get("fault_family", g.get("family"))
+    if col is None:
+        return "unknown"
+    vals = col[col.astype(str) != "none"]
+    if len(vals) == 0:
+        return "unknown"
+    return str(vals.mode().iloc[0])
 
 
 def measure_scores(
@@ -151,6 +187,64 @@ def aggregate(outcomes: list[dict]) -> dict:
     }
 
 
+def _wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson interval for k/n (pooled selective-acc headline)."""
+    if n <= 0:
+        return (0.0, 1.0)
+    p = k / n
+    d = 1.0 + z * z / n
+    c = (p + z * z / (2.0 * n)) / d
+    h = z * ((p * (1.0 - p) / n + z * z / (4.0 * n * n)) ** 0.5) / d
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def pool_files(paths: list[str]) -> dict:
+    """Pool committed per-seed JSONs: concatenate episodes, re-aggregate."""
+    outcomes: list[dict] = []
+    per_ep: list[dict] = []
+    seeds: list[int] = []
+    taus: list[float] = []
+    for p in paths:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        for e in d["episodes"]:
+            outcomes.append({"covered": e["covered"], "correct": e["correct"],
+                             "reason": e["reason"]})
+        per_ep.extend(d["episodes"])
+        seeds.append(d["lineage"]["seed"])
+        taus.append(float(d["lineage"]["calibrator"]["tau"]))
+    m = aggregate(outcomes)
+    if len(set(taus)) != 1:
+        raise ValueError(f"refusing to pool across taus: {taus}")
+    n_ok = sum(1 for o in outcomes if o["covered"] and o["correct"])
+    lo, hi = _wilson(n_ok, m["n_covered"])
+    m["n_correct"] = n_ok
+    m["selective_ci95"] = [lo, hi]
+    m["retrieval_measured"] = RETRIEVAL_MEASURED
+    m["pooled_coverage_composed"] = RETRIEVAL_MEASURED * m["coverage"]
+    m["lineage"] = {
+        "seeds": seeds,
+        "inputs": list(paths),
+        "battery": "artifacts/m0b_mass_*.parquet (frozen, read-only)",
+        "gate": "live src.diagnose.diagnose_incident + load_calibrator()",
+        "tau": taus[0],
+        "ci": "95% Wilson on pooled selective accuracy",
+    }
+    tau_s = f"{taus[0]:.3f}"
+    print(f"e2e-selective POOLED gate-conditional (MEASURED, n={m['n']} "
+          f"seeds={seeds}): coverage={m['coverage']:.3f} "
+          f"({m['n_covered']}/{m['n']}) selective-acc="
+          f"{m['selective_accuracy']:.3f} ({n_ok}/{m['n_covered']}, "
+          f"95% CI {lo:.2f}-{hi:.2f}) tau={tau_s} abstain={m['abstain']}")
+    print(f"e2e-selective TRUE pooled (COMPOSED, not E2E-measured): "
+          f"{RETRIEVAL_MEASURED:.3f}(retrieval) x {m['coverage']:.3f}(gate) = "
+          f"{m['pooled_coverage_composed']:.3f} coverage @ "
+          f"{m['selective_accuracy']:.3f} selective-acc -- cite THIS")
+    return {"summary": {k: v for k, v in m.items()
+                        if k not in ("lineage",)},
+            "lineage": m["lineage"], "episodes": per_ep}
+
+
 def sample_fault_episodes(pattern: str, n: int, seed: int) -> list[tuple[str, int]]:
     """Deterministic sample of fault episodes as (shard_path, episode_id).
 
@@ -197,7 +291,7 @@ def main(n_eps: int = 200, seed: int = 0, out: str | None = None) -> dict:
                              "tau": float(calibrator.get("tau", float("nan")))})
             continue
         truth = str(g["root_id"].mode().iloc[0])
-        fam = str(g["family"].mode().iloc[0]) if "family" in g.columns else "unknown"
+        fam = family_of(g)
         o = run_episode(g, obs_cols, edges, truth, fam, trigger, calibrator)
         outcomes.append(o)
         per_ep.append({"ep": ep, **o})
@@ -243,5 +337,15 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--pool", nargs="*", default=None,
+                    help="pool committed per-seed JSONs instead of running")
     args = ap.parse_args()
-    main(n_eps=args.n, seed=args.seed, out=args.out)
+    if args.pool:
+        m = pool_files(args.pool)
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as f:
+                json.dump(m, f, indent=2, sort_keys=True)
+                f.write("\n")
+            print(f"wrote {args.out}")
+    else:
+        main(n_eps=args.n, seed=args.seed, out=args.out)
