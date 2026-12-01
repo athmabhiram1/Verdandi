@@ -167,7 +167,6 @@ def test_verify_ignores_latency_extra():
 
 def test_ollama_path_latency_kept_out_of_verified_candidate(monkeypatch):
     """Minor 2 RED: Ollama path ships llm; latency in out, not in candidate."""
-    import io
     import json as _json
     import urllib.request
 
@@ -191,3 +190,97 @@ def test_ollama_path_latency_kept_out_of_verified_candidate(monkeypatch):
     assert out["path"] == "llm", out.get("reason")
     assert "latency_s" in out
     assert "_latency_s" not in (out.get("candidate") or {})
+
+
+def _bad_number_candidate(claim):
+    cand = _good_candidate()
+    findings = [dict(cand["findings"][0], claim=claim)]
+    findings += cand["findings"][1:]
+    return dict(cand, findings=findings)
+
+
+def test_bare_digit_from_id_rejected():
+    """F10: digits occurring ONLY inside IDs must not legalize numbers.
+
+    '2' hides in ev-B2, '1' in det-1-160, '3' in SEV3, '0' in path-0;
+    none is a standalone fact, so each bare digit must fail verify.
+    """
+    from src.phrase import extract_facts, verify
+
+    facts = extract_facts(_packet(), _decision())
+    for claim in ("2 secondary faults found",
+                  "1 secondary fault found",
+                  "3 secondary faults found",
+                  "0 faults remaining"):
+        ok, reason = verify(_bad_number_candidate(claim), facts)
+        assert not ok and "number" in reason, (claim, reason)
+
+
+def test_number_words_rejected_when_absent():
+    """F10: 'two' / 'ninety nine' map to digits before comparison."""
+    from src.phrase import extract_facts, verify
+
+    facts = extract_facts(_packet(), _decision())
+    for claim in ("two secondary faults found",
+                  "ninety nine secondary faults found",
+                  "ninety-nine secondary faults found"):
+        ok, reason = verify(_bad_number_candidate(claim), facts)
+        assert not ok and "number" in reason, (claim, reason)
+
+
+def test_number_word_accepted_when_present():
+    """Word mapping must not over-reject: standalone 2 admits 'two'."""
+    from src.phrase import extract_facts, verify
+
+    packet = dict(_packet(), extra_count=2)
+    facts = extract_facts(packet, _decision())
+    ok, reason = verify(
+        _bad_number_candidate("two secondary faults (2)"), facts)
+    assert ok, reason
+
+
+def test_rolling_p95_disables_ollama_path(monkeypatch):
+    """F11: a blown rolling p95 gates the Ollama path (no network)."""
+    import urllib.request
+
+    import src.phrase as phrase_mod
+    from src.phrase import phrase_with_ollama
+
+    def exploding(req, timeout=None):  # pragma: no cover
+        raise AssertionError("gated path must not touch network")
+
+    monkeypatch.setenv("VERDANDI_PHRASE_LLM", "1")
+    monkeypatch.setattr(phrase_mod, "_LATENCY_HISTORY", [9.0] * 20)
+    monkeypatch.setattr(urllib.request, "urlopen", exploding)
+    out = phrase_with_ollama(_packet(), _decision())
+    assert out["path"] == "template"
+    assert "p95" in out.get("reason", "")
+
+
+def test_ollama_latency_feeds_rolling_history(monkeypatch):
+    """F11: each Ollama call appends to the rolling latency history."""
+    import json as _json
+    import urllib.request
+
+    import src.phrase as phrase_mod
+    from src.phrase import phrase_with_ollama
+
+    raw_candidate = _json.dumps(_good_candidate())
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return _json.dumps({"response": raw_candidate}).encode()
+
+    monkeypatch.setenv("VERDANDI_PHRASE_LLM", "1")
+    monkeypatch.setattr(phrase_mod, "_LATENCY_HISTORY", [])
+    monkeypatch.setattr(urllib.request, "urlopen",
+                        lambda req, timeout=None: _Resp())
+    out = phrase_with_ollama(_packet(), _decision())
+    assert out["path"] == "llm", out.get("reason")
+    assert len(phrase_mod._LATENCY_HISTORY) == 1
