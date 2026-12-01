@@ -109,7 +109,7 @@ Sensor stack program: D-PCA+RBC-T2+EBF 0.033–0.067 vs 0.4 bar
 1. **Rerank**: V1 calibrated 0.667, V2 trunc-2 0.665 → STRUCK (max 2).
 2. **Routes with ranker evidence**: re-baselined 0.072/0.287; teleport Δ+0 → diagnostic-only stands.
 3. **Sensor stack**: struck (65-B); ships as `abstain_sensor` only.
-4. **Calibration fit + gate**: live in `diagnose_incident` (τ=0.739, VERIFY risk 0.044 exclude-held).
+4. **Calibration fit + gate**: gate code live in `diagnose_incident`; teacher operating point τ=0.739 WITHDRAWN 2026-12-01 — served gate CLOSED (tau=+inf, coverage 0.0, RE-PICK-or-RE-SCOPE per served refit `t-calibration-61`). Old VERIFY risk 0.044 exclude-held kept for lineage.
 5. **Transfer table**: exclude-held retrain recorded (Task 2); held-5 risk 0.413 — transfer cited as abstain behavior, never as guarantee.
 6. **Cost metric**: permanently deferred (70).
 7. **Per-family CUSUM retrieval**: unchanged (needs calibrated thresholds).
@@ -124,7 +124,7 @@ Everything else abstains with a reason code, never a guess.
 |---|---|---|---|
 | Detection (retrained frozen sentinel, thr 0.6 + 2-of-3) | SHIP | — | retrieval 0.800 @ clean-fire 0.032, n=4200 fault + 600 clean, battery MASTER_SEED=777 (`scripts/freeze_m0b_battery.py:22`), lineage `docs/DIAGNOSIS_QUALITY.md:10` |
 | Process attribution (stage-2 LambdaRank, votable) | SHIP (gated) | `abstain_rerank` (ranker struck: V2 max 0.665 <0.70) | rerun votable 0.667 (teacher 0.654, n=2712); calibration-aware + trunc-2 tried, struck after 2 |
-| Calibration gate (T=2.58 + Platt, τ=0.739 held-5) | SHIP (gate live in `diagnose_incident`, VERIFY risk 0.044 exclude-held) | `abstain_low_conf` when conf < τ | ECE 0.246→0.034, NLL 2.465→1.366, n=96000 teacher OOF windows; artifact `artifacts/calibration.json` |
+| Calibration gate (T=2.58 + Platt, teacher τ=0.739 WITHDRAWN) | CLOSED (served tau=+inf, coverage 0.0, RE-PICK-or-RE-SCOPE; `t-calibration-61` served refit) | `abstain_low_conf` on every multi-node incident when conf < τ | ECE 0.246→0.034, NLL 2.465→1.366, n=96000 teacher OOF windows (lineage); artifact `artifacts/calibration.json` |
 | Strong-family episodes (breakdown/delay/loss) | SHIP (gated) | — | family top-1 0.752/0.753/0.810, lineage `docs/DIAGNOSIS_QUALITY.md:215-218` |
 | Weak-family episodes (bias/drift/quality/spike) | ABSTAIN | `abstain_weak_family` | family top-1 0.226/0.313/0.412/0.247, lineage `docs/DIAGNOSIS_QUALITY.md:215-218` |
 | Unseen-machine (held-5 type) episodes | ABSTAIN unless conf ≥ τ | `abstain_transfer` | forced 0.327, coverage 0.337 @ risk 0.300, n=8945 windows (seed unrecorded — provenance incomplete), lineage `docs/DIAGNOSIS_QUALITY.md:268-272` |
@@ -139,15 +139,16 @@ in-product (Tasks 7–10) and never a guess.
 - Forced pooled (MEASURED): top-1 0.432–0.436, lineage
   `docs/DIAGNOSIS_QUALITY.md:202-206` (frozen sentinel + stage-2; decomposed
   bars supersede the old ≥0.5 pooled bar).
-- Abstain-gated (MEASURED 2026-11-25, `scripts/eval_e2e_selective.py`, seeds 0+1, n=400, live gate τ=0.739, oracle trigger): pooled gate-conditional coverage **0.020** (8/400) @ selective accuracy **0.625** (5/8, 95% CI 0.31-0.86); TRUE pooled coverage, COMPOSED **0.016** = 0.800 (retrieval, separately measured) x 0.020 (gate). Seed splits 0.015@0.333 / 0.025@0.800; abstain mix single-node 233 / silent-clean 72 / low-confidence-calibrated 87 (doc code `low_conf`). Served-string<->doc-code map + Wilson CI: `docs/DIAGNOSIS_QUALITY.md`. Lineage: `artifacts/e2e-selective-n200-s{0,1}.json`.
+- Abstain-gated (MEASURED 2026-11-25 under WITHDRAWN teacher gate τ=0.739 — SUPERSEDED operating point, kept for lineage; `scripts/eval_e2e_selective.py`, seeds 0+1, n=400, oracle trigger): pooled gate-conditional coverage **0.020** (8/400) @ selective accuracy **0.625** (5/8, 95% CI 0.31-0.86); TRUE pooled coverage, COMPOSED **0.016** = 0.800 (retrieval, separately measured) x 0.020 (gate). Current served gate CLOSED (tau=+inf, coverage 0.0, RE-PICK-or-RE-SCOPE — served refit 2026-12-01, `t-calibration-61`); do not serve 0.020/0.016/0.625. Seed splits 0.015@0.333 / 0.025@0.800; abstain mix single-node 233 / silent-clean 72 / low-confidence-calibrated 87 (doc code `low_conf`). Served-string<->doc-code map + Wilson CI: `docs/DIAGNOSIS_QUALITY.md`. Lineage: `artifacts/e2e-selective-n200-s{0,1}.json`.
 - Abstain-gated (DERIVED — STRUCK 2026-11-25 by the measured run above, do not cite): detection silence 1535/4200 = 0.365 already
   abstains (`docs/SIM_BASELINE.md:10-12`); of votable episodes the held-5
   gate predicts on 0.337 @ risk 0.300. Overall coverage ≈
   (2665/4200) × 0.337 ≈ 0.214 of fault episodes predicted; selective
   accuracy ≈ 1 − 0.300 = 0.70. I.e. **~21% coverage @ ~0.70 selective
-  accuracy on unseen-machine-type episodes** (DERIVED, unmeasured).
+  accuracy on unseen-machine-type episodes** (DERIVED, unmeasured —
+  now doubly struck: the measured run above is itself SUPERSEDED).
   In-distribution (all-windows τ=0.080): coverage 1.000 @ risk 0.300 —
-  gates nothing; serve held-5 τ=0.739 only.
+  gates nothing; held-5 τ=0.739 WITHDRAWN 2026-12-01 — gate CLOSED (tau=+inf) pending re-scope.
 - Caveat (superseded by the measured run above): the window→episode mapping worry is resolved — the measured run is episode-level (oracle trigger). The old transfer/rerank window numbers stand as component diagnostics only.
 
 ### Signatures

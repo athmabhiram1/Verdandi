@@ -42,8 +42,8 @@ The operator's problem: the screen flashes at ASM0/A7/INSP0; the cause is at A2.
 ## 6. Calibration and the abstain gate
 
 - **Mechanism:** post-hoc temperature T + Platt (a,b) on held-out/OOF scores (`src/confidence.py`: golden-section T, Newton-IRLS Platt, 15-bin ECE, coverage curve, threshold picker). Temperature preserves argmax (accuracy-invariant); Platt adds intercept for base-rate shift. Small-n ⇒ Platt over isotonic (isotonic needs ≥100/class).
-- **Measured (teacher window OOF, n=96000):** T=2.58, NLL 2.465→1.366, ECE 0.246→0.034 (−86%). Risk 0.300@cov1.0 → 0.186@0.7. Held-5 transfer: forced 0.327, τ=0.739, coverage 0.337 @ risk 0.3 ⇒ **66% abstain on unseen machines at same risk**.
-- **Serving rule:** τ=0.739 (held-5 row) only — τ=0.080 (all-windows) gates nothing and must never be served. Gate sits after rank, before `build_report`; below τ ⇒ abstain card (`low-confidence-calibrated`), conf+τ persisted per incident. Kill bar: forced top-1 shift >0.01 ⇒ stop. SGR/exact-binomial bound logged alongside for later promotion. Ranker-level recalibration (stage2-oof.npz + exclude-held retrain) is scheduled follow-up, not a gate blocker.
+- **Measured (teacher window OOF, n=96000):** T=2.58, NLL 2.465→1.366, ECE 0.246→0.034 (−86%). Risk 0.300@cov1.0 → 0.186@0.7. Held-5 transfer: forced 0.327, τ=0.739 SUPERSEDED (teacher space; served refit ships tau=+inf), coverage 0.337 @ risk 0.3 ⇒ was 66% abstain on unseen machines at same risk (lineage only).
+- **Serving rule:** teacher τ=0.739 WITHDRAWN 2026-12-01 — gate ships CLOSED (tau=+inf, coverage 0.0, RE-PICK-or-RE-SCOPE; served refit `t-calibration-61`, best served slice acc 0.232 << 0.7). Gate sits after rank, before `build_report`; below τ ⇒ abstain card (`low-confidence-calibrated`) — under tau=+inf every multi-node incident abstains. Conf+τ persisted per incident. Kill bar: forced top-1 shift >0.01 ⇒ stop. SGR/exact-binomial bound logged alongside for later promotion. Ranker-level recalibration (stage2-oof.npz + exclude-held retrain) is scheduled follow-up, not a gate blocker.
 
 ## 7. Attribution and ranking
 
@@ -58,7 +58,7 @@ The operator's problem: the screen flashes at ASM0/A7/INSP0; the cause is at A2.
 
 ## 9. Packet → decision → report routing (how an alarm flows)
 
-`diagnose_incident(seed/fault)`: onsets → radius-2 candidates → rank → path → link → `emit_packet` → (calibrated conf gate) → `jev.decide` (key-gated; `JevUnavailable` ⇒ template) → `build_card` + `build_dossier` → incident store. Every claim carries an evidence ID from the packet; the reporter asserts it (`uncited claim` fails). Abstain shapes: `silent-clean` (no onsets, never a guess), `low-confidence(-calibrated)` (doc codes `low_conf` / `abstain_low_conf`), `single-node`, sensor verdicts. Full served-string<->doc-code map: `docs/DIAGNOSIS_QUALITY.md` (copied from `t-e2e-66`). Dossier drills trace/paths/onsets/evidence IDs; flow/teleport numbers are diagnostic annotations, never verdict inputs. Grounding ≥95% or K3 fires ⇒ chain-cards fallback (≤8s deadline, 0 ungrounded pass, 0 egress).
+`diagnose_incident(seed/fault)`: onsets → radius-2 candidates → rank → path → link → `emit_packet` → (calibrated conf gate) → `jev.decide` (key-gated; `JevUnavailable` ⇒ template) → `build_card` + `build_dossier` → incident store. Every claim carries an evidence ID from the packet; the reporter asserts it (`uncited claim` fails). Abstain shapes: `silent-clean` (no onsets, never a guess), `low-confidence(-calibrated)` (doc codes `low_conf` / `abstain_low_conf`; gate CLOSED under tau=+inf so every multi-node incident takes this card), `single-node`, sensor verdicts. Full served-string<->doc-code map: `docs/DIAGNOSIS_QUALITY.md` (copied from `t-e2e-66`). Dossier drills trace/paths/onsets/evidence IDs; flow/teleport numbers are diagnostic annotations, never verdict inputs. Grounding ≥95% or K3 fires ⇒ chain-cards fallback (≤8s deadline, 0 ungrounded pass, 0 egress).
 
 ## 10. Frontend (`/sim` React viewer — the ONLY frontend)
 
@@ -79,7 +79,7 @@ MP-discord, learned-GDN, free-LLM narration, ROCm GPU, fixed thresholds, learned
 
 ## 14. Linear mapping (15 assigned: 4 closed by Task 1 docs, 11 open → plan tasks)
 
-Done (Tasks 1-11 + follow-up wave): all 15 assigned issues CLOSED 2026-11-25 (PRISSUE-61..75) with evidence comments; PR-time follow-up comments drafted for 66 (measured E2E gate 0.020, TRUE pooled 0.016 composed @ 0.625 (5/8, CI 0.31-0.86)) and 74 (SCOPED flip). Per-issue states: SHIP_STATUS.md section 3 (SOLVE_GAPS.md gap analysis retired). PRISSUE-22/24 predate this batch (closed earlier).
+Done (Tasks 1-11 + follow-up wave): all 15 assigned issues CLOSED 2026-11-25 (PRISSUE-61..75) with evidence comments; PR-time follow-up comments drafted for 66 (E2E gate 0.020 / TRUE pooled 0.016 @ 0.625 measured under WITHDRAWN τ=0.739 — SUPERSEDED operating point; served gate CLOSED tau=+inf coverage 0.0) and 74 (SCOPED flip). Per-issue states: SHIP_STATUS.md section 3 (SOLVE_GAPS.md gap analysis retired). PRISSUE-22/24 predate this batch (closed earlier).
 
 ## 15. Roadmap (future plan)
 

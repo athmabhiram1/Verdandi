@@ -19,8 +19,8 @@ unmeasured. Battery lineage unless noted: frozen `m0b_mass` T=300
 | Detection (retrained frozen sentinel, thr 0.6 + 2-of-3) | SHIP | `ship` | 0.800 @ clean-fire 0.032, n=4200/600, `DIAGNOSIS_QUALITY.md:10` |
 | Detection (tighter thr 0.65) | SHIP (alt point) | `ship` | 0.759 @ 0.017, n=4200/600, `DIAGNOSIS_QUALITY.md:11` |
 | Process attribution (stage-2 ranker, votable) | SHIP gated | `ship` / `abstain_rerank` | rerun 0.667 vs bar ≥0.70 (teacher 0.654, n=2712); V1/V2 0.667/0.665 → STRUCK (Task 5), gate ships without it |
-| Calibration gate (T=2.58 + Platt) | SHIP mechanism, wiring owed (Task 7) | `abstain_low_conf` | ECE 0.246→0.034, NLL 2.465→1.366, n=96000 (seed unrecorded), `DIAGNOSIS_QUALITY.md:260-264` |
-| Transfer / unseen machines (held-5) | SHIP as abstain behavior | `abstain_transfer` | forced 0.327, τ=0.739, coverage 0.337 @ risk 0.300, n=8945 (seed unrecorded), `DIAGNOSIS_QUALITY.md:268-272` |
+| Calibration gate (T=2.58 + Platt) | CLOSED (served refit 2026-12-01, `t-calibration-61`: tau=+inf, coverage 0.0, RE-PICK-or-RE-SCOPE; best served slice acc 0.232 << 0.7, no threshold meets risk<=0.3) | `abstain_low_conf` | served rank_nodes margins, fit n=2678 / verify held-5 n=665, `DIAGNOSIS_QUALITY.md` Served-refit note; teacher ECE/NLL below kept for lineage |
+| Transfer / unseen machines (held-5) | SHIP as abstain behavior | `abstain_transfer` | forced 0.327, τ=0.739 SUPERSEDED (teacher space; served refit ships tau=+inf), coverage 0.337 @ risk 0.300, n=8945 (seed unrecorded), `DIAGNOSIS_QUALITY.md:268-272` |
 | Strong families (breakdown/delay/loss) | SHIP gated | `ship` | 0.752/0.753/0.810, `DIAGNOSIS_QUALITY.md:215-218` |
 | Weak families (bias/drift/quality/spike) | ABSTAIN | `abstain_weak_family` | 0.226/0.313/0.412/0.247, `DIAGNOSIS_QUALITY.md:215-218` |
 | Path layer (ranker evidence) | ABSTAIN, diagnostic-only | `abstain_paths` | re-baselined 0.072/0.287, n=167 (regen; old 0.162 stale); teleport Δ+0, flips wash out |
@@ -28,7 +28,7 @@ unmeasured. Battery lineage unless noted: frozen `m0b_mass` T=300
 | Sensor attribution | ABSTAIN BY DESIGN (65-B) | `abstain_sensor` | 0.033–0.067 vs bar ≥0.4, n=60 each, `SIM_BASELINE.md:215-221` |
 | Cost-weighted metric | PERMANENTLY DEFERRED (70) | — | no build; accuracy-only bars stand |
 
-Abstain-gated pooled E2E (MEASURED 2026-11-25, `scripts/eval_e2e_selective.py`, live gate τ=0.739, oracle trigger, n=200+200 seeds 0+1): pooled gate-conditional coverage **0.020** (8/400); selective accuracy **0.625** (5/8, 95% CI 0.31-0.86; risk 0.375); TRUE pooled coverage, COMPOSED **0.016** = 0.800 (retrieval) x 0.020 (gate). Per-seed 0.015@0.333 / 0.025@0.800. Abstain mix dominated by single-node (233), then silent-clean (72), low-confidence-calibrated (87, doc code `low_conf`) — single-node attrition was never modeled, which is why the DERIVED 0.214 below is struck, not adjusted. Served-string<->doc-code map: `docs/DIAGNOSIS_QUALITY.md`. Forced pooled (MEASURED) 0.432–0.436. Lineage: `artifacts/e2e-selective-n200-s{0,1}.json`.
+Abstain-gated pooled E2E (MEASURED 2026-11-25 under WITHDRAWN teacher gate τ=0.739 — SUPERSEDED operating point, kept for lineage; `scripts/eval_e2e_selective.py`, oracle trigger, n=200+200 seeds 0+1): pooled gate-conditional coverage **0.020** (8/400); selective accuracy **0.625** (5/8, 95% CI 0.31-0.86; risk 0.375); TRUE pooled coverage, COMPOSED **0.016** = 0.800 (retrieval) x 0.020 (gate). Current served gate is CLOSED (tau=+inf, coverage 0.0, RE-PICK-or-RE-SCOPE — served refit 2026-12-01, `t-calibration-61`) pending re-scope; do not serve 0.020/0.016/0.625. Per-seed 0.015@0.333 / 0.025@0.800. Abstain mix dominated by single-node (233), then silent-clean (72), low-confidence-calibrated (87, doc code `low_conf`) — single-node attrition was never modeled, which is why the DERIVED 0.214 below is struck, not adjusted. Served-string<->doc-code map: `docs/DIAGNOSIS_QUALITY.md`. Forced pooled (MEASURED) 0.432–0.436. Lineage: `artifacts/e2e-selective-n200-s{0,1}.json`.
 
 ## 2. Struck ledger (bar misses + tripwires)
 
@@ -41,7 +41,7 @@ Abstain-gated pooled E2E (MEASURED 2026-11-25, `scripts/eval_e2e_selective.py`, 
 | Family specialists v1/v2/v3 | +0.10 over 0.226–0.412 @ FAR 0.05 | 0.000–0.062 chance-level | three variants dead; program struck, weak families abstain |
 | Hybrid flow ranker rows | flow adds gain | 0.070/0.087 identical both arms | struck; v2 physics converts silence→flow evidence for firing head only |
 | v2 general retrieval claim | ON beats OFF @ matched clean-fire, FULL mix | SCOPED to quality/loss-only (production-ambient rerun 2026-11-25: ON 0.733 vs OFF 0.694 BUT cf 0.117 > 0.093 → KEEP condition fails nominally; gaps unpowered, sign consistent) — breakdown-free KEEP (0.719 vs 0.680) superseded; manifests `docs/m0b_mass_v2_fullnat_{off,on}.json` carry no embedded checksum (generator emits none) — file sha256 at flip audit 2026-11-25: off `4b84d8fd3eb4b87e88a50a0af7423ef6b62708fe2bc1a1b04443471e1e7bad68`, on `9e33511aa40665b0e0a5ed965368f6e7b160f1039fde396feae44b4c95a621c1` | firing-head claim NOT general; focused quality+loss win stands; ship/abstain dispositions unchanged |
-| τ=0.080 (all-windows) as serving gate | — | coverage 1.000 @ risk 0.300 | gates nothing; serving τ = held-5 0.739 only |
+| τ=0.080 (all-windows) as serving gate | — | coverage 1.000 @ risk 0.300 | gates nothing; serving τ was held-5 0.739, WITHDRAWN 2026-12-01 — gate now CLOSED (tau=+inf) |
 | Closed-set transfer eval | structural transfer | 0.0 | struck; open-set retrain owed (Task 2/75) |
 | Same-grid tuning cited as general evidence | — | — | held-out seeds owed before general claims (global tripwire) |
 | Any invented number in LLM output | — | — | template-only fallback (global tripwire) |
@@ -59,7 +59,7 @@ frozen v7 exposure bounded −3.4pp (`PROJECT_REPORT.md` §3).
 | PRISSUE-63 | Rerank +0.033 → 0.7 votable | CLOSED — struck after 2 variants (max 0.665) | Task 5 |
 | PRISSUE-64 | Path layer teleport lever | CLOSED — teleport Δ+0, diagnostic-only stands | Task 5 |
 | PRISSUE-65 | Sensor decision | CLOSED by this doc (option B signed) | — |
-| PRISSUE-66 | Ship decision / abstain-gated scope | CLOSED by this doc (scope signed; E2E re-measured gate 0.020, TRUE pooled 0.016 composed @ 0.625 (5/8, CI 0.31-0.86); derived 0.214 struck — scope unchanged, single-node abstain is now the next lever) | - |
+| PRISSUE-66 | Ship decision / abstain-gated scope | CLOSED by this doc (scope signed; E2E gate 0.020 / TRUE pooled 0.016 @ 0.625 measured under WITHDRAWN τ=0.739 — SUPERSEDED operating point; served gate CLOSED tau=+inf coverage 0.0 pending re-scope; derived 0.214 struck — scope unchanged, served-ranker evidence is now the next lever) | - |
 | PRISSUE-67 | Operator card UI | CLOSED — DiagnosisCard panel in /sim, gates green | Task 9 |
 | PRISSUE-68 | Engineer dossier view | CLOSED — DossierView tabs + fixture smoke test, gates green | Task 9 |
 | PRISSUE-69 | Consolidate reports | CLOSED by this doc | — |
