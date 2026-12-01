@@ -101,14 +101,18 @@ def test_run_episode_live_gate_shut_abstains_calibrated():
 
 
 def test_default_tau_in_served_range():
+    # NOTE (2026-12-01 served refit): the refit ships tau=+inf (CLOSED).
+    # This range holds for the in-tree artifact (teacher tau=0.739); when the
+    # refit artifact lands here, replace with math.isinf(tau) per t-calibration-61.
     tau = sel.default_tau()
     assert 0.0 < tau < 1.0  # served gate threshold is a probability
 
 
 def test_default_tau_golden_pin():
-    # Golden pin: served tau when the n=400 pool was measured. The
-    # calibration lane owns refits -- if tau moves, update this pin AND the
-    # pooled numbers in scripts/eval_e2e_selective.py.
+    # Golden pin: served tau when the n=400 pool was measured. That operating
+    # point is SUPERSEDED (teacher tau=0.739 withdrawn; served gate CLOSED
+    # tau=+inf, t-calibration-61). Pin stays until the refit artifact lands in
+    # this tree -- then flip to isinf and re-run the pool (expect cov 0.0).
     assert sel.default_tau() == 0.739
 
 

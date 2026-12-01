@@ -2224,7 +2224,7 @@
       "n": 400,
       "n_correct": 5,
       "n_covered": 8,
-      "note": "gate-conditional 0.020 MEASURED (8/400); TRUE pooled 0.016 COMPOSED = 0.800 retrieval x 0.020 gate; selective-acc 0.625 (5/8, 95% CI 0.31-0.86); derived 0.214 STRUCK",
+      "note": "SUPERSEDED operating point (teacher tau=0.739 withdrawn 2026-12-01; served gate CLOSED tau=+inf coverage 0.0, RE-PICK-or-RE-SCOPE). gate-conditional 0.020 MEASURED (8/400) under 0.739; TRUE pooled 0.016 COMPOSED = 0.800 retrieval x 0.020 gate; selective-acc 0.625 (5/8, 95% CI 0.31-0.86); derived 0.214 STRUCK. Kept for lineage; do not serve.",
       "pooled_coverage_composed": 0.016,
       "retrieval_measured": 0.8,
       "selective_accuracy": 0.625,

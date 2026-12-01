@@ -23,7 +23,8 @@ Trigger honesty (read this before quoting numbers):
     never invented. GT columns (root_id/fault_mask/fault_family) are used
     only for trigger + scoring, i.e. evaluation-only per src/diagnose.py.
 
-Pooled correction (seeds 0+1, n=400 -- cite THIS, not per-seed splits):
+Pooled correction (seeds 0+1, n=400 -- cite THIS, not per-seed splits;
+SUPERSEDED operating point, see banner above; kept for lineage only):
   * gate-conditional coverage 0.020 = 8/400 (MEASURED, gate only)
   * selective accuracy 0.625 = 5/8 (95% Wilson CI 0.31-0.86)
   * TRUE pooled coverage, COMPOSED 0.016 = 0.800 (retrieval, separately
@@ -50,6 +51,14 @@ Inputs used (existing artifacts/caches only, NO battery generation):
 
 Usage: python scripts/eval_e2e_selective.py [--n 200] [--seed 0] [--out JSON]
    or: python scripts/eval_e2e_selective.py --pool A.json B.json [--out POOLED.json]
+
+SUPERSEDED operating point (2026-12-01 served refit, `t-calibration-61`):
+everything below was measured under the WITHDRAWN teacher gate tau=0.739
+and is kept for lineage only. The served refit on served rank_nodes margins
+found best slice accuracy 0.232 << 0.7 (no threshold meets risk<=0.3), so the
+served gate is CLOSED (tau=+inf, coverage 0.0, RE-PICK-or-RE-SCOPE). Do not
+serve 0.020 / 0.016 / 0.625. If the gate is re-scoped, re-run this script to
+replace the numbers below -- do not cite them as current.
 """
 
 from __future__ import annotations
@@ -239,7 +248,8 @@ def pool_files(paths: list[str]) -> dict:
     print(f"e2e-selective TRUE pooled (COMPOSED, not E2E-measured): "
           f"{RETRIEVAL_MEASURED:.3f}(retrieval) x {m['coverage']:.3f}(gate) = "
           f"{m['pooled_coverage_composed']:.3f} coverage @ "
-          f"{m['selective_accuracy']:.3f} selective-acc -- cite THIS")
+          f"{m['selective_accuracy']:.3f} selective-acc -- SUPERSEDED "
+          f"(teacher tau=0.739 withdrawn; served gate CLOSED tau=+inf cov 0.0)")
     return {"summary": {k: v for k, v in m.items()
                         if k not in ("lineage",)},
             "lineage": m["lineage"], "episodes": per_ep}
@@ -319,7 +329,8 @@ def main(n_eps: int = 200, seed: int = 0, out: str | None = None) -> dict:
     print(f"e2e-selective pooled (COMPOSED, not E2E-measured): "
           f"{RETRIEVAL_MEASURED:.3f}(retrieval) x {m['coverage']:.3f}(gate) = "
           f"{m['pooled_coverage_composed']:.3f} coverage @ "
-          f"{sel_acc_s} selective-acc")
+          f"{sel_acc_s} selective-acc -- SUPERSEDED "
+          f"(teacher tau=0.739 withdrawn; served gate CLOSED tau=+inf cov 0.0)")
     print("derived predecessor (window-level transfer, SUPERSEDED as E2E): "
           "0.214 coverage @ ~0.70 selective-acc")
     if out:
