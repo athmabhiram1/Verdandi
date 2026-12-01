@@ -66,7 +66,12 @@ def test_card_numbers_verbatim_not_computed():
     packet, decision, card, dossier = (
         r["packet"], r["decision"], r["card"], r["dossier"])
     assert card["verdict"] == "decided", f"expected decided sample, got {r['incident']}"
-    assert card["confidence"] == packet["confidence"]["top1"]
+    if packet.get("confidence", {}).get("top1") is None:
+        # Standalone without PR36: no calibrated confidence exists, so the
+        # open-gate FALLBACK makes no confidence claim (never invent one).
+        assert card["confidence"] is None
+    else:
+        assert card["confidence"] == packet["confidence"]["top1"]
     assert card["machine_prob"] == decision["machine_prob"]
     assert dossier["paths"] == packet["paths"]
     for prob_p, prob_d in zip(
@@ -102,17 +107,26 @@ def test_cli_two_processes_byte_identical(tmp_path):
         assert (outs[0] / name).read_bytes() == (outs[1] / name).read_bytes(), name
 
 
-def test_no_scores_abstains_low_conf():
-    """Review (2): --no-scores (heuristic _eweight) must abstain live-gated."""
-    from scripts.report_incident import run_report
+def test_no_scores_abstains_low_conf_or_open_gate_by_source():
+    """Gated when stacked (PR36), open-gate FALLBACK when standalone.
 
-    r = run_report(seed=7, use_scores=False)
+    Stacked: heuristic _eweight must abstain live-gated. Standalone
+    (src.calibration_artifact missing): FALLBACK gate is open, the
+    incident must say so via calibrator_source=fallback.
+    """
+    from scripts import report_incident as ri
+
+    r = ri.run_report(seed=7, use_scores=False)
     assert r["via"] == "template"
-    assert r["card"]["verdict"] == "abstain"
-    assert r["card"]["root"] is None
-    assert r["incident"]["reason"] == "low-confidence-calibrated"
-    assert r["incident"]["scope"] == "abstain_low_conf"
-    assert r["incident"]["coverage"]["covered"] is False
+    if (ri._calibrator_source() == "real"
+            and ri._diagnose_supports_calibrator()):
+        assert r["card"]["verdict"] == "abstain"
+        assert r["card"]["root"] is None
+        assert r["incident"]["reason"] == "low-confidence-calibrated"
+        assert r["incident"]["scope"] == "abstain_low_conf"
+        assert r["incident"]["coverage"]["covered"] is False
+    else:
+        assert r["incident"]["calibrator_source"] == "fallback"
 
 
 def test_incident_records_scores_source():
@@ -146,3 +160,44 @@ def test_tev_failure_falls_back_to_template_with_warning(monkeypatch, capsys):
     assert decision == template_decision(packet)
     err = capsys.readouterr().err
     assert "tev" in err.lower(), "tev fallback must log a warning to stderr"
+
+
+def test_fallback_calibrator_when_module_missing(monkeypatch):
+    """F4: without PR36 the vendored FALLBACK (open gate) keeps e2e working."""
+    import sys
+
+    from scripts import report_incident as ri
+
+    monkeypatch.setitem(sys.modules, "src.calibration_artifact", None)
+    assert ri._calibrator_source() == "fallback"
+    with pytest.warns(UserWarning, match="FALLBACK"):
+        cal = ri._load_calibrator()
+    assert cal["T"] == 1.0 and cal["tau"] == float("-inf")
+    if not ri._diagnose_supports_calibrator():
+        # Truly standalone: diagnose needs no module either, full fallback e2e.
+        # (Stacked diagnose hard-deps on the module itself, so a blocked e2e
+        # cannot run there; the loader fallback above is what this test owns.)
+        r = ri.run_report(seed=7)
+        assert r["incident"]["calibrator_source"] == "fallback"
+
+
+def test_real_calibrator_when_stacked():
+    """F4: with PR36 the real loader is used, never the FALLBACK."""
+    pytest.importorskip("src.calibration_artifact")
+    from src.calibration_artifact import load_calibrator
+    from scripts import report_incident as ri
+
+    assert ri._calibrator_source() == "real"
+    assert ri._load_calibrator() == dict(load_calibrator())
+
+
+def test_golden_pinned_keys():
+    """F6: one tiny golden fixture pins the stable incident keys (seed 7)."""
+    assert "JEV_API_KEY" not in os.environ, "golden test requires template path"
+    from scripts.report_incident import run_report
+
+    golden = _read_json(REPO_ROOT / "tests" / "fixtures"
+                        / "report_incident_golden.json")
+    incident = run_report(seed=7)["incident"]
+    for key, value in golden.items():
+        assert incident[key] == value, key

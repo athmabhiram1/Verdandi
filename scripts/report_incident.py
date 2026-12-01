@@ -1,13 +1,22 @@
 """One-command e2e incident report (Task 8 / issue 73).
 
+Scope (honest labeling): this is a plumbing/determinism harness, never
+detection performance. The oracle trigger is handed in, the GT fault family
+is passed through, and scores are read off the oracle window -- nothing is
+discovered or ranked here. It proves packet -> decision -> card/dossier
+verbatim copying plus byte-identical reruns.
+
 Chain (offline, hermetic, no bridge/SSE/frontend changes, no network):
   diagnose_incident (Task 7 calibrated gate, live)
     -> emit_packet v1 (IDs det-{ep}-{trigger} / ev-{machine} / path-{i})
     -> tev-or-template (template default; tev only if JEV_API_KEY is set,
        any tev failure falls back to template -- the key is never required)
     -> build_card / build_dossier (verbatim numbers, citation-checked)
-    -> artifacts/incidents/<id>/{packet,decision,card,dossier}.json
+    -> <out>/{packet,decision,card,dossier}.json
        + card.md + incident.json (Task 1 scope code + reason + coverage)
+
+Example bundles are NOT committed; regenerate locally with e.g.
+  python scripts/report_incident.py --seed 7 --out artifacts/incidents/det-7-190
 
 Schemas frozen: packet/card/dossier shapes are exactly what emit_packet /
 build_card / build_dossier return. Scope/reason/coverage live only in
@@ -23,9 +32,11 @@ data it abstains through the live gate -- no forcing anywhere).
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import sys
+import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -48,6 +59,44 @@ SCOPE_FOR_ABSTAIN = {
 EDGES = {"A0": ["B9"], "B9": []}
 OBS_COLS = ["obs_A0", "obs_B9"]
 TRIGGER_DEFAULT = 190
+
+# FALLBACK calibrator (open gate): vendored minimal stand-in, used ONLY when
+# src.calibration_artifact is unimportable (branch without PR36 stacked).
+# Gate open (tau=-inf) so nothing abstains on calibration grounds here.
+FALLBACK_CALIBRATOR = {"T": 1.0, "a": 0.0, "b": 0.0,
+                       "tau": float("-inf"), "risk_target": 0.3}
+
+
+def _load_calibrator() -> dict:
+    """Real loader when PR36 is stacked, else the FALLBACK open-gate dict."""
+    try:
+        from src.calibration_artifact import load_calibrator
+    except ImportError:
+        warnings.warn(
+            "report_incident: src.calibration_artifact unimportable "
+            "(PR36 not stacked); using FALLBACK open-gate calibrator")
+        return dict(FALLBACK_CALIBRATOR)
+    return dict(load_calibrator())
+
+
+def _calibrator_source() -> str:
+    """'real' when src.calibration_artifact imports, else 'fallback'."""
+    try:
+        import src.calibration_artifact  # noqa: F401
+    except ImportError:
+        return "fallback"
+    return "real"
+
+
+def _diagnose_supports_calibrator() -> bool:
+    """True when diagnose_incident accepts the calibrator kwarg (PR36 stacked)."""
+    from src import diagnose as _diag
+
+    try:
+        return "calibrator" in inspect.signature(
+            _diag.diagnose_incident).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 def make_frame(seed: int = 7, clean: bool = False, n: int = 300,
@@ -200,21 +249,22 @@ def run_report(seed: int = 7, trigger: int = TRIGGER_DEFAULT, clean: bool = Fals
                calibrator: dict | None = None, use_scores: bool = True,
                store=None) -> dict:
     """Full e2e: frame -> gated diagnosis -> packet -> decision -> card/dossier."""
-    from src.calibration_artifact import load_calibrator
     from src.diagnose import diagnose_from_trigger, diagnose_incident
     from src.packet import emit_packet
     from src.reporter import build_card, build_dossier
 
     g, obs_cols, edges, fault_family = make_frame(seed=seed, clean=clean)
     ep = int(seed)
-    cal = dict(calibrator) if calibrator is not None else load_calibrator()
+    cal = dict(calibrator) if calibrator is not None else _load_calibrator()
+    source = "explicit" if calibrator is not None else _calibrator_source()
 
     kept = diagnose_from_trigger(g, obs_cols, trigger, back=16)
     scores = measure_scores(g, obs_cols, kept, trigger) if (use_scores and kept) else None
+    _diag_kwargs = {"calibrator": cal} if _diagnose_supports_calibrator() else {}
     report = diagnose_incident(
         g, obs_cols, trigger, edges, store=store, seed=seed,
         fault_family=fault_family or "unknown",
-        scores=scores, calibrator=cal)
+        scores=scores, **_diag_kwargs)
     reason = report.get("abstain")
 
     paths = [(list(p), float(v)) for p, v in (report.get("paths") or [])]
@@ -264,6 +314,7 @@ def run_report(seed: int = 7, trigger: int = TRIGGER_DEFAULT, clean: bool = Fals
         },
         "calibrator": {"T": cal.get("T"), "tau": cal.get("tau"),
                        "risk_target": cal.get("risk_target")},
+        "calibrator_source": source,
         "files": ["packet.json", "decision.json", "card.json",
                   "dossier.json", "card.md", "incident.json"],
     }
@@ -360,6 +411,8 @@ def main(argv: list[str] | None = None) -> int:
     write_bundle(bundle, out)
     print(f"wrote {out} scope={bundle['incident']['scope']} "
           f"reason={bundle['incident']['reason']} via={bundle['via']}")
+    print("harness=plumbing-only (oracle trigger in, GT family through, "
+          "scores off oracle window; not detection performance)")
     return 0
 
 
