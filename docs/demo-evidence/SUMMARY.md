@@ -6,8 +6,8 @@ Branch: m0b-t-build work. All 15 assigned Linear issues CLOSED 2026-11-25 with e
 
 | Shot | File | What it proves |
 |---|---|---|
-| /sim overview | `01-sim-overview.png` | TopologyView + MachinePanel + StripChart + EventFeed streaming a real posted episode (seed 7, C2 breakdown) |
-| Narration | `02-narration.png` | NarrationBar template ladder narrating the cascade (click-to-inspect) |
+| /sim overview | `01-sim-overview.png` | TopologyView + MachinePanel + StripChart + EventFeed (unreproducible illustration — no seed-7 episode request JSON committed; re-post seed 7, C2 breakdown to reproduce) |
+| Narration | `02-narration.png` | NarrationBar template ladder narrating the cascade, click-to-inspect (unreproducible illustration — same seed-7 session as `01`) |
 | Diagnosis card (decided) | `03-diagnosis-decided.png` | DiagnosisCard: what/where/severity/action + evidence chips (fixture: seed-777 breakdown A0, conf 0.94 ≥ τ 0.739) |
 | Diagnosis card (abstain) | `04-diagnosis-abstain.png` | AbstainBanner: reason + packet + coverage instead of a guess (fixture: clean seed-777) |
 | Dossier | `05-dossier.png` | DossierView disclosure (trace nodes + ranked paths, opened for the shot) |
@@ -25,7 +25,7 @@ Note: the card/dossier shots use a dev-only `/demo/diagnosis` route (DEV-guarded
 - **63 Rerank — STRUCK** (0.667 → 0.665, both < 0.7); **64 paths — diagnostic-only** (teleport Δ+0, regen baseline 0.072/0.287/k1.8); mean-k typo fixed (1.1 → 1.8).
 - **72 Faithfulness** — abstain pairing rule + claim_recall; recall top-up; NLI deferred (gated path, fail-closed).
 - **65 Sensor — ABSTAIN BY DESIGN** (0.033–0.067 vs 0.4 bar, n=60). Visible: `abstain_sensor` in the card (`03` evidence chips).
-- **67/68 Operator card + dossier** — DiagnosisCard/DossierView panels in /sim rail, T12 gates green, theme untouched (`03`, `05`; dossier is a `<details>` disclosure, opened for the shot).
+- **67/68 Operator card + dossier** — card/dossier components + fixture demo (`/demo/diagnosis` route: `03`, `05`; dossier is a `<details>` disclosure, opened for the shot). `/sim` loader stays default-off — live fetch owed. T12 gates green, theme untouched.
 - **69 Review-context audit** — void numbers (v1 0.963, PR#31) absent from ship docs (live only as labeled superseded refs); F13/F19 pins; PR#30 set empty.
 - **70 Cost metric** — permanently deferred (accuracy-only bars stand).
 - **71 Phrasing** — template-only fallback, verifier fail-closed (Ollama path gated).

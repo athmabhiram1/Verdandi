@@ -25,7 +25,7 @@ The "chat" surface is the narration + diagnosis flow in `/sim`:
 1. Open `/sim`, draft a fault (seed + fault class/origin/t0/dur) and post the episode — this hits `POST /episode`.
 2. Watch the tick stream (`/stream`, SSE) drive TopologyView, MachinePanel, StripChart, EventFeed.
 3. NarrationBar (bottom bar) narrates the cascade from the template ladder — click it to inspect.
-4. DiagnosisCard: paste a packet JSON into the card panel → what/where/severity/action + evidence chips wired to `onSelect`/`onStepTo`.
+4. DiagnosisCard/DossierView: open the dev-only `/demo/diagnosis` route for the seed-777 decided/abstain fixture renders (what/where/severity/action + evidence chips wired to `onSelect`/`onStepTo`). In `/sim` the loader stays default-off (null artifact renders nothing) until the packet-fetch wiring lands.
 5. T12 gates stay green in-container: `docker compose --profile dev exec web-dev npm run gates` and `docker compose --profile dev exec -e PYTHONPATH=/app api-dev python -m pytest tests/test_report_incident.py -q -p no:cacheprovider`.
 
 ## Where the values change (knobs)
@@ -34,7 +34,7 @@ The "chat" surface is the narration + diagnosis flow in `/sim`:
 |---|---|---|
 | Web dev port (19104) | `compose.yaml` `web-dev.ports` | `WEB_PORT=19105 docker compose --profile dev up`, or a local `.env` file with `WEB_PORT=19105` |
 | API dev port (8000) | `compose.yaml` `api-dev.ports` | `API_PORT=8001 ...` — the vite proxy follows `VITE_BRIDGE_URL`, so no other file changes |
-| Which bridge the dev UI talks to | `VITE_BRIDGE_URL` env, or per-page `?bridge=` query param | compose default is `http://api-dev:8000`; override: `VITE_BRIDGE_URL=http://localhost:8001`; browser-only: `/sim?bridge=http://host:port` (no rebuild — vite reads it at dev-server start; nginx-prod always uses same-origin) |
+| Which bridge the dev UI talks to | `VITE_BRIDGE_URL` env, or per-page `?bridge=` query param | code default is `http://localhost:8000` (host browser → published bridge port); compose default matches. Container-internal override (exec'd tooling on the compose network): `VITE_BRIDGE_URL=http://api-dev:8000`; browser-only: `/sim?bridge=http://host:port` (no rebuild — vite reads it at dev-server start; nginx-prod always uses same-origin) |
 | Prod web host port | `compose.yaml` `web.ports` | `WEB_PORT=8080 docker compose up` (container stays :80) |
 | Fault/seed/naturals per episode | in the `/sim` UI form, or `POST /episode` body (`seed`, `faults[]`, `enable_natural_breakdown`) | runtime values, not config — no compose change |
 | Python deps for the bridge | `requirements.txt` + `services/sim_bridge/requirements.txt` | edit, then `--build` (image layer rebuild) |

@@ -3,7 +3,11 @@ import type { EpisodeCreated, FaultDraft, TickRow } from "./types";
 export function bridgeBase(): string {
   const q = new URLSearchParams(window.location.search).get("bridge");
   if (q !== null && q !== "") return q.replace(/\/$/, "");
-  return "";
+  const env = import.meta.env["VITE_BRIDGE_URL"];
+  if (typeof env === "string" && env !== "") return env.replace(/\/$/, "");
+  // Dev default: host browser reaches the published bridge port. Prod
+  // (nginx, same-origin) keeps "" — set VITE_BRIDGE_URL at build to change.
+  return import.meta.env.PROD ? "" : "http://localhost:8000";
 }
 
 export class EpisodeError extends Error {

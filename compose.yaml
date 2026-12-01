@@ -95,11 +95,11 @@ services:
     ports:
       - "${WEB_PORT:-19104}:19104"
     environment:
-      VITE_BRIDGE_URL: "${VITE_BRIDGE_URL:-http://api-dev:8000}"
+      VITE_BRIDGE_URL: "${VITE_BRIDGE_URL:-http://localhost:8000}"
     networks:
       - app
     volumes:
-      - ./frontend/src:/app/src
+      - ./frontend/src:/app/src:ro
     depends_on:
       api-dev:
         condition: service_healthy
